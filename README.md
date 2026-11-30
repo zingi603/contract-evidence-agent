@@ -44,7 +44,7 @@ I built it with Claude Code as a coding agent. It is a personal project, with no
 uv sync
 uv run contract-agent download              # CUAD into data/ (not committed)
 cp .env.example .env                        # add OPENROUTER_API_KEY
-uv run contract-agent ask "DovaPharmaceuticals" "Change Of Control"
+uv run contract-agent ask "WORLDWIDESTRATEGIES" "Non-Compete"
 uv run contract-agent eval --split dev
 uv run pytest -q                            # scripted model, no key needed
 ```
@@ -80,7 +80,70 @@ cases. The agent has to beat that to be worth its cost.
 
 ### Results
 
-Not run yet.
+Model: `anthropic/claude-haiku-5.5` through OpenRouter, chosen for cost. All seven runs below,
+plus a smoke test, cost $0.86 in total. A full test-set run is about 1.4M input tokens.
+
+**Held-out test set, final version, run once (64 cases):**
+
+| Measure | Result |
+|---|---|
+| Right answer, right evidence | **52 / 64 (81%)** |
+| Clause found, quote overlaps the lawyer's text (recall) | 30 / 40 (75%); search baseline 25 / 40 |
+| Reported clauses that were right (precision) | 83% |
+| Correct "not found" when no clause | 22 / 24 (92%) |
+| Claims with no valid quote | 0 |
+| Quotes rejected by the check | 1.4% |
+| Mean time per question | 7.4 s |
+
+By clause type: Anti-Assignment 8/8, Termination For Convenience 8/8, Governing Law 7/8,
+Non-Compete 7/8, Audit Rights 6/8, Exclusivity 6/8, Change Of Control 6/8, Cap On Liability 4/8.
+
+**Dev set, every version I tried (48 cases):**
+
+| Version | Right answer, right evidence | Precision | Correct "not found" | Quotes rejected |
+|---|---|---|---|---|
+| v1: first version | 83% | 82% | 81% | 6% |
+| v2: CUAD's broad "what should a lawyer review" question, page-number fix | 77% | 76% | 38% | 0.8% |
+| v3: v2 + "found must agree with your answer" rule | 79% | 75% | 50% | 0.8% |
+| v4: v3 + separate output field for near-misses (run twice) | 79% / 79% | 77% / 76% | 50% / 56% | 0% / 0% |
+| **v5: v1's question + page-number fix + near-miss field (final)** | **83%** | **90%** | **81%** | **0%** |
+
+Every run's per-case detail is in `evals/results/`.
+
+### What broke and what I changed
+
+1. **A real quote was rejected.** In one reseller agreement the PDF's page number sits in the
+   middle of a sentence ("...sell any products in `6` the Territory which..."). The model left
+   it out of its quote, rightly, and the check failed it. The checker now blanks lines holding
+   only a page number, keeping character offsets unchanged. Rejected quotes went from 6% to 0%
+   on dev. There's a test using that sentence.
+2. **The agent found the right clause and decided it didn't count.** CUAD asks which parts of a
+   contract a lawyer should review under each heading, so a clause permitting assignment after
+   a sale counts under Change Of Control. My first prompt asked the narrower "does it contain
+   this?". Asking CUAD's broader question (v2) raised recall from 84% to 97%, but the agent then
+   claimed clauses in 10 of 16 contracts that had none, and the overall score fell.
+3. **Its answer and its yes/no flag disagreed.** In v2 the agent often wrote "the contract has
+   no such clause; the closest provision is..." and still set `found` to true. A prompt rule (v3)
+   barely helped. Giving near-misses their own field in the output (v4), listed before `found`,
+   took rejected quotes to zero but didn't fix the over-claiming on its own.
+4. **Result:** v5 keeps the narrow question with both structural fixes. It ties v1 overall and is
+   better on precision and on quote errors. With 48 dev cases each case is about two points, and
+   running v4 twice moved its sub-scores by a few points, so I stopped there rather than tune the
+   prompt to these 48 questions.
+
+**Still weak: Cap On Liability (4/8 on test).** CUAD's lawyers count a waiver of consequential
+damages as limiting liability; the agent usually says "no cap" and describes the waiver in its
+answer. The broad question in v2 fixed that kind of case and cost more elsewhere. A definition
+note for this one clause type, tested on dev, is the next thing to try.
+
+**Two dev labels look wrong to me** (Change Of Control in the Worldwide Strategies reseller
+agreement, where section 8.2 lets TouchStar terminate on a change of control; Termination For
+Convenience in the Penntex agreement, terminable on 30 days' notice after the initial term). I
+left the labels as they are and scored those cases as wrong.
+
+**A slip:** my first smoke test used the Dova contract, which is in the test set, so I saw one
+test case (Change Of Control) before the final run. The v2 change came from the same kind of
+failure on dev (ATN, Cap On Liability), and v2 was dropped.
 
 ## Design decisions
 
@@ -100,3 +163,8 @@ Not run yet.
 - **Limits.** CUAD's marks are one lawyer team's reading, and a clause may appear in more places
   than they marked, so "found but wrong place" includes some answers a lawyer would accept. Those
   cases are listed separately in each results file so they can be checked by hand.
+
+## Data
+
+CUAD v1 by The Atticus Project, licensed CC BY 4.0. It is downloaded at run time, not stored in
+this repository. The results files quote short passages from the contracts.

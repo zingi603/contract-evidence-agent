@@ -19,7 +19,7 @@ from contract_evidence_agent.schema import ClauseFinding
 from contract_evidence_agent.search import BM25Index
 from contract_evidence_agent.verify import QuoteChecker, VerifiedFinding
 
-DEFAULT_MODEL = "anthropic/claude-sonnet-5.5"
+DEFAULT_MODEL = "anthropic/claude-haiku-5.5"
 # One answer should never need more than this many model calls. If it does, the agent is
 # looping, and stopping it is cheaper than letting it run.
 MAX_REQUESTS = 12
