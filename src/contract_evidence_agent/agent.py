@@ -46,6 +46,10 @@ Work like this:
 4. Stay within the clause type's definition. A provision on a different topic that only sounds
    similar doesn't count. If nothing in the contract is on this topic, set found to false and
    give no quotes. That is a correct answer when it is true. Never guess.
+5. found must agree with your answer. If your answer says the contract has no such provision,
+   or describes only the "closest" or a related provision, or a clause saying the thing does
+   not apply, set found to false and give no quotes. You may still mention the related
+   provision in the answer.
 """
 
 
