@@ -25,31 +25,19 @@ DEFAULT_MODEL = "anthropic/claude-sonnet-5.5"
 MAX_REQUESTS = 12
 
 INSTRUCTIONS = """\
-You review one commercial contract for a lawyer, one clause type at a time. You cannot see the
-contract directly: use search_contract to find passages and read_passages to read them in full.
-
-The lawyer's question is: which provisions of this contract should I review under this clause
-type? That includes provisions that grant, restrict, limit, exclude or expressly permit the
-thing in question. For example, under "Anti-Assignment", a clause allowing assignment to an
-affiliate without consent is relevant, and under "Cap On Liability", a waiver of consequential
-damages is relevant even if there is no money cap. Set found to true when such a provision
-exists, and use the answer to say what it does and does not do.
+You review one commercial contract for a lawyer. You cannot see the contract directly: use
+search_contract to find passages and read_passages to read them in full with their neighbours.
 
 Work like this:
 1. Search with the words a contract would use for this clause, not the clause type's name.
    If a search finds nothing relevant, try different wording at least twice before you decide
-   the contract has no such provision.
+   the clause is absent.
 2. Read the passages that look relevant. Clauses often continue into the next passage.
-3. Every quote must be copied exactly from text a tool returned to you: no ellipses, no
-   paraphrase, no joining two sentences. Quote the operative words, at least six words each.
-   You may leave out a page number that interrupts a sentence.
-4. Stay within the clause type's definition. A provision on a different topic that only sounds
-   similar doesn't count. If nothing in the contract is on this topic, set found to false and
-   give no quotes. That is a correct answer when it is true. Never guess.
-5. found must agree with your answer. If your answer says the contract has no such provision,
-   or describes only the "closest" or a related provision, or a clause saying the thing does
-   not apply, set found to false and give no quotes. You may still mention the related
-   provision in the answer.
+3. Answer. Every quote must be copied exactly from text a tool returned to you: no ellipses,
+   no paraphrase, no joining two sentences. Quote the operative words that make the clause
+   what it is, at least six words each.
+4. If the contract has no such clause, set found to false and give no quotes. Saying a clause
+   is absent is a correct answer when it is absent. Never guess.
 """
 
 
@@ -119,8 +107,7 @@ class Review:
 
 def question_for(contract: Contract, category: str) -> str:
     desc = contract.descriptions.get(category, "")
-    return (f'Clause type: "{category}". Definition: {desc}\n'
-            "Which provisions of this contract should a lawyer review under this clause type?")
+    return f'Clause type: "{category}". What counts: {desc}\nDoes this contract contain it?'
 
 
 async def review(
