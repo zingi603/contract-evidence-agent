@@ -111,3 +111,17 @@ def test_parse_cuad_reads_spans_and_descriptions():
     c = parse_cuad(raw)["T"]
     assert c.gold["Governing Law"] == [Span(16, 28)]
     assert c.descriptions["Governing Law"] == "Which state's law governs?"
+
+
+def test_quote_may_skip_a_page_number_inside_a_sentence():
+    # from a CUAD reseller agreement: the PDF's page number "6" sits mid-sentence
+    text = ("Reseller shall not import, promote,\n\n\n          distribute, license, market or "
+            "sell any products in\n\n" + " " * 39 + "6\n\n          the Territory "
+            "which directly compete with the TouchStar Software.")
+    quote = ("Reseller shall not import, promote, distribute, license, market or sell any products "
+             "in the Territory which directly compete")
+    q = QuoteChecker(text).check(quote)
+    assert q.ok and q.span is not None and text[q.span.start:q.span.end].endswith("compete")
+    # a number that is part of the wording is not removed
+    assert not QuoteChecker("within 30\ndays of notice to the other party in writing").check(
+        "within days of notice to the other party in writing").ok

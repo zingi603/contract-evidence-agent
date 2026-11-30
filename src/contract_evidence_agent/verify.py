@@ -11,12 +11,25 @@ If the agent says a clause exists but none of its quotes pass, the finding is do
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from contract_evidence_agent.corpus import Span
 from contract_evidence_agent.schema import ClauseFinding
 
 MIN_QUOTE_WORDS = 6
+
+# A line holding only a page number ("6", "- 12 -", "Page 3 of 40"). Contracts converted from PDF
+# have these in the middle of sentences, and a model quoting the sentence rightly leaves them out.
+_PAGE_NUMBER_LINE = re.compile(
+    r"(?im)^[ \t]*(?:-[ \t]*)?(?:page[ \t]+)?\d{1,4}(?:[ \t]+of[ \t]+\d{1,4})?(?:[ \t]*-)?[ \t]*$"
+)
+
+
+def _blank_page_numbers(text: str) -> str:
+    """Replace page-number lines with spaces of the same length, so offsets don't move."""
+    return _PAGE_NUMBER_LINE.sub(lambda m: " " * len(m.group()), text)
+
 
 _TRANSLATE = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"',
                             "–": "-", "—": "-", " ": " "})
@@ -75,7 +88,7 @@ class VerifiedFinding:
 
 class QuoteChecker:
     def __init__(self, contract_text: str) -> None:
-        self.norm, self.index = _normalise(contract_text)
+        self.norm, self.index = _normalise(_blank_page_numbers(contract_text))
 
     def check(self, quote: str) -> CheckedQuote:
         q, _ = _normalise(quote.strip().strip("\"'"))
