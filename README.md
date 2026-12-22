@@ -168,3 +168,7 @@ failure on dev (ATN, Cap On Liability), and v2 was dropped.
 
 CUAD v1 by The Atticus Project, licensed CC BY 4.0. It is downloaded at run time, not stored in
 this repository. The results files quote short passages from the contracts.
+
+## Licence
+
+The code is MIT licensed (see `LICENSE`). CUAD, and the contract passages quoted in `evals/results/`, keep their own terms.
